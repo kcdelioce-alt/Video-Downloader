@@ -1,0 +1,12 @@
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(2,0,0,0), prodvers=(2,0,0,0)),
+  kids=[StringFileInfo([StringTable('040C04B0', [
+    StringStruct('CompanyName', 'KC DELI'),
+    StringStruct('FileDescription', 'KC DELI Video Downloader'),
+    StringStruct('FileVersion', '2.0.0'),
+    StringStruct('InternalName', 'KC DELI Video Downloader'),
+    StringStruct('LegalCopyright', '© 2026 KC DELI'),
+    StringStruct('OriginalFilename', 'KC DELI Video Downloader.exe'),
+    StringStruct('ProductName', 'KC DELI Video Downloader'),
+    StringStruct('ProductVersion', '2.0.0')])]),
+  VarFileInfo([VarStruct('Translation', [1036, 1200])])])
