@@ -1,0 +1,62 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>KC DELI Video Downloader</title>
+<style>
+:root{color-scheme:dark;--bg:#130a0e;--card:#1f1218;--line:#3a222d;--text:#f6ecef;--dim:#b3999f;--red:#c4123a;--rose:#ff5b78;--flare:#5ff2e0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:var(--bg)}body{margin:0;min-height:100vh;background:radial-gradient(900px 320px at 50% -120px,#5a0c22,transparent) no-repeat;color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}header img{width:52px;height:52px;border-radius:14px}
+h1{font:600 22px "Segoe UI Variable Display","Segoe UI",sans-serif;margin:0;flex:1}
+button,input,select{font:inherit;color:inherit;border-radius:9px;border:1px solid var(--line);background:#2a1820;padding:10px 14px}
+button{cursor:pointer;transition:.16s}button:hover:enabled{border-color:var(--rose)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.primary{background:var(--red);border-color:var(--red);font-weight:600}.on{background:var(--red);border-color:var(--red)}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(5px)}}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+input.grow,select{background:#160c11}.dim{color:var(--dim)}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#thumb{width:150px;border-radius:10px}
+#track{height:8px;background:#120a0d;border-radius:8px;margin:14px 0}#bar{height:100%;width:0;border-radius:8px;background:var(--flare);box-shadow:0 0 14px var(--flare);transition:width .25s}
+#pct{font-size:30px;font-weight:600}
+#error{white-space:pre-wrap;border-color:var(--rose);color:#ffc2cc}
+li{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}ul{list-style:none;padding:0;margin:0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+<header><img src="KC_DELI.ico" alt=""><h1>KC DELI Video Downloader</h1>
+<button id="tabDl" class="on">Télécharger</button><button id="tabHist">Historique</button></header>
+<div id="dl">
+<section class="card"><div class="row"><input id="url" class="grow" placeholder="Collez le lien de la vidéo" aria-label="Lien de la vidéo"><button id="paste">Coller</button><button id="analyze" class="primary">Analyser</button></div></section>
+<section class="card" id="error" role="alert" hidden></section>
+<section class="card" id="info" hidden><div class="row"><img id="thumb" alt=""><div class="grow"><b id="title"></b><div class="dim" id="duration"></div></div></div></section>
+<section class="card">
+<div class="row"><button id="mp4" class="on">Vidéo MP4</button><button id="mp3">Audio MP3</button><select id="quality" class="grow" aria-label="Qualité"></select></div>
+<p class="row"><span class="grow cut dim" id="folder"></span><button id="choose">Changer de dossier</button><button id="open">Ouvrir</button></p>
+<div class="row"><button id="go" class="primary grow">Télécharger</button><button id="cancel" hidden>Annuler</button></div></section>
+<section class="card" id="prog" hidden><div class="row"><span id="pct" class="grow"></span><span class="dim" id="step"></span></div><div id="track"><div id="bar"></div></div><div class="dim" id="stats"></div></section>
+</div>
+<section class="card" id="hist" hidden><div class="row"><b class="grow">Vos téléchargements</b><button id="clear">Effacer l’historique</button></div><ul id="list"></ul></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let mode="mp4",folder="",heights=[],busy=false;
+const size=b=>b?(b>1073741824?(b/1073741824).toFixed(2)+" Go":(b/1048576).toFixed(1)+" Mo"):"–";
+const time=s=>s==null?"–":Math.floor(s/60)+" min "+String(Math.round(s%60)).padStart(2,"0")+" s";
+function error(m){$("error").hidden=!m;$("error").textContent=m||""}
+function qualities(){const list=mode=="mp3"?[[320,"320 kbit/s"],[192,"192 kbit/s"],[128,"128 kbit/s"]]:[[0,"Meilleure qualité"],...(heights.length?heights:[2160,1440,1080,720,480,360]).map(h=>[h,h+"p"])];$("quality").replaceChildren(...list.map(([v,t])=>new Option(t,v)))}
+function setMode(m){mode=m;$("mp4").classList.toggle("on",m=="mp4");$("mp3").classList.toggle("on",m=="mp3");qualities()}
+function tab(h){$("dl").hidden=h;$("hist").hidden=!h;$("tabHist").classList.toggle("on",h);$("tabDl").classList.toggle("on",!h)}
+function history_(items){$("list").replaceChildren(...items.map((x,i)=>{const li=document.createElement("li"),d=document.createElement("div"),t=document.createElement("div"),s=document.createElement("div"),b=document.createElement("button");d.className="grow";t.className="cut";s.className="dim";t.textContent=x.title;s.textContent=x.kind+", "+size(x.size)+", "+x.date;b.textContent="Voir le fichier";b.onclick=async()=>{const m=await pywebview.api.open_folder(i);if(m)alert(m)};d.append(t,s);li.append(d,b);return li}));if(!items.length)$("list").textContent="Aucun téléchargement pour le moment."}
+function progress(p){$("step").textContent=p.step||"";if(p.got==null){$("stats").textContent="";return}const c=p.total?Math.min(100,p.got/p.total*100):0;$("pct").textContent=p.total?c.toFixed(1)+" %":size(p.got);$("bar").style.width=c+"%";$("stats").textContent=`${size(p.got)} sur ${size(p.total)}, ${size(p.speed)}/s, reste ${time(p.eta)}`}
+function lock(v){busy=v;for(const i of["go","analyze","mp4","mp3","quality","choose","url","paste"])$(i).disabled=v}
+$("url").oninput=()=>{heights=[];$("info").hidden=true;qualities()};
+$("paste").onclick=async()=>{const t=await pywebview.api.paste();if(t){$("url").value=t;$("url").oninput()}};
+$("analyze").onclick=async()=>{error();lock(true);$("analyze").textContent="Analyse…";const r=await pywebview.api.analyze($("url").value.trim());lock(false);$("analyze").textContent="Analyser";if(r.error)return error(r.error);heights=r.heights;qualities();$("info").hidden=false;$("title").textContent=r.title;$("duration").textContent=r.duration||"";$("thumb").hidden=!r.thumbnail;$("thumb").src=r.thumbnail||""};
+$("url").onkeydown=e=>{if(e.key=="Enter"&&!busy)$("analyze").click()};
+$("go").onclick=async()=>{const u=$("url").value.trim();if(!/^https?:\/\//i.test(u))return error("Collez d’abord un lien vidéo.");error();lock(true);$("prog").hidden=false;$("cancel").hidden=false;$("bar").style.width="0";$("pct").textContent="0 %";$("step").textContent="Préparation";$("stats").textContent="";const r=await pywebview.api.download(u,mode,$("quality").value,folder);lock(false);$("cancel").hidden=true;if(r.item){$("bar").style.width="100%";$("pct").textContent="100 %";$("step").textContent="Terminé";$("stats").textContent=size(r.item.size)+", "+r.item.path;history_(r.history)}else{$("prog").hidden=true;error(r.error)}};
+$("cancel").onclick=()=>pywebview.api.cancel();
+$("choose").onclick=async()=>{const f=await pywebview.api.choose_folder();if(f)$("folder").textContent=folder=f};
+$("open").onclick=()=>pywebview.api.open_folder();
+$("clear").onclick=async()=>{await pywebview.api.clear_history();history_([])};
+$("mp4").onclick=()=>setMode("mp4");$("mp3").onclick=()=>setMode("mp3");$("tabDl").onclick=()=>tab(false);$("tabHist").onclick=()=>tab(true);
+qualities();
+addEventListener("pywebviewready",async()=>{const s=await pywebview.api.state();$("folder").textContent=folder=s.folder;history_(s.history);document.body.dataset.ready="1"});
+</script></html>
