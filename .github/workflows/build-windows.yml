@@ -1,0 +1,72 @@
+name: Build Windows
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  APP: KC DELI Video Downloader
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: FFmpeg, QuickJS et Inno Setup (empreintes vérifiées)
+        run: |
+          function Get-Checked($url, $out, $sha) {
+            Invoke-WebRequest $url -OutFile $out
+            if ((Get-FileHash $out).Hash -ne $sha) { throw "Empreinte incorrecte : $out" }
+          }
+          New-Item -ItemType Directory -Force bin, tools | Out-Null
+          Get-Checked https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip tools/ffmpeg.zip b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
+          Expand-Archive tools/ffmpeg.zip tools
+          Copy-Item tools/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe bin/
+          Copy-Item tools/ffmpeg-9.1-essentials_build/LICENSE bin/FFMPEG_LICENSE.txt
+          Get-Checked https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-windows-x86_64.exe bin/qjs.exe ff03398d74ea6e6bd3a8e58058f7003225abcac229d7d57775b7aaae812a49c7
+          Get-Checked https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe tools/is.exe 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+          Start-Process tools/is.exe -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS','/DIR=C:\InnoSetup'
+      - name: Compiler l'application
+        run: >
+          pyinstaller --noconfirm --clean --windowed --onedir
+          --name "${{ env.APP }}"
+          --icon assets/KC_DELI.ico
+          --version-file version_info.txt
+          --add-data "assets/ui.html;assets"
+          --add-data "assets/KC_DELI.ico;assets"
+          --add-data "bin/FFMPEG_LICENSE.txt;bin"
+          --add-binary "bin/ffmpeg.exe;bin"
+          --add-binary "bin/qjs.exe;bin"
+          --collect-data yt_dlp_ejs
+          --exclude-module tkinter --exclude-module unittest
+          --exclude-module pydoc --exclude-module sqlite3
+          video_downloader.py
+      - name: Créer l'installateur
+        run: C:\InnoSetup\ISCC.exe installer.iss
+      - name: Tester installation, application, éditeur et désinstallation
+        run: |
+          function Run($file, $arguments) {
+            $p = Start-Process $file -ArgumentList $arguments -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Délai dépassé : $file" }
+            if ($p.ExitCode -ne 0) { throw "Échec ($($p.ExitCode)) : $file" }
+          }
+          $dir = "$env:RUNNER_TEMP\kctest"
+          Run Output\KC_DELI_VideoDownloader_Setup.exe @('/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=$dir")
+          $exe = "$dir\$env:APP.exe"
+          $info = (Get-Item $exe).VersionInfo
+          if ($info.CompanyName -ne 'KC DELI') { throw 'Éditeur absent' }
+          Run $exe '--selftest'
+          Run "$dir\unins000.exe" '/VERYSILENT'
+          Start-Sleep 10
+          if (Test-Path $exe) { throw 'Désinstallation incomplète' }
+      - name: Journal en cas d'échec
+        if: failure()
+        run: Get-Content "$env:TEMP\kcdeli_selftest.log" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v7
+        with:
+          name: KC_DELI_VideoDownloader_Setup
+          path: Output/KC_DELI_VideoDownloader_Setup.exe
+          if-no-files-found: error
