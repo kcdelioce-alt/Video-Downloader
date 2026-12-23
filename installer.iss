@@ -18,7 +18,6 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=assets\KC_DELI.ico
-WizardSmallImageFile=assets\wizard.png
 WizardStyle=modern dark
 UninstallDisplayIcon={app}\{#App}.exe
 UninstallDisplayName={#App}
