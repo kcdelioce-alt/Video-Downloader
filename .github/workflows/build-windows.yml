@@ -54,7 +54,7 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "Échec ($($p.ExitCode)) : $file" }
           }
           $dir = "$env:RUNNER_TEMP\kctest"
-          Run Output\KC_DELI_VideoDownloader_Setup.exe @('/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=$dir")
+          Run Output\KC_DELI_VideoDownloader_Setup.exe @('/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=$dir","/LOG=$env:TEMP\kcdeli_setup.log")
           $exe = "$dir\$env:APP.exe"
           $info = (Get-Item $exe).VersionInfo
           if ($info.CompanyName -ne 'KC DELI') { throw 'Éditeur absent' }
@@ -64,7 +64,11 @@ jobs:
           if (Test-Path $exe) { throw 'Désinstallation incomplète' }
       - name: Journal en cas d'échec
         if: failure()
-        run: Get-Content "$env:TEMP\kcdeli_selftest.log" -ErrorAction SilentlyContinue
+        run: |
+          Get-ChildItem "$env:TEMP\kcdeli_*.log" -ErrorAction SilentlyContinue | ForEach-Object {
+            $t = (Get-Content $_ -Tail 40) -join '%0A'
+            Write-Host "::error title=$($_.Name)::$t"
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: KC_DELI_VideoDownloader_Setup
